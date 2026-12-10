@@ -12,7 +12,11 @@ async function request<T>(path: string, options: RequestInit = {}, token?: strin
     headers.set("Authorization", `Bearer ${token}`);
   }
   const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
-  const data = await res.json().catch(() => ({}));
+  const contentType = res.headers.get("content-type") || "";
+  if (!contentType.includes("application/json")) {
+    throw new Error(`Resposta inesperada (${res.status})`);
+  }
+  const data = await res.json();
   if (!res.ok) {
     throw new Error(data.error || `Erro ${res.status}`);
   }
@@ -28,7 +32,11 @@ export function formatBRL(cents: number): string {
 
 export async function fetchStore() {
   try {
-    return await request<{ settings: StoreSettings; categories: string[]; products: Product[] }>("/api/store");
+    const data = await request<{ settings: StoreSettings; categories: string[]; products: Product[] }>("/api/store");
+    if (!Array.isArray(data?.products) || !data?.settings) {
+      throw new Error("Catálogo inválido");
+    }
+    return data;
   } catch {
     return {
       settings: FALLBACK_SETTINGS,

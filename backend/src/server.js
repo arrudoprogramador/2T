@@ -316,11 +316,12 @@ if (fs.existsSync(frontendDistDir)) {
     prefix: "/",
     decorateReply: false
   });
+  const indexHtml = fs.readFileSync(path.join(frontendDistDir, "index.html"), "utf8");
   app.setNotFoundHandler((request, reply) => {
     if (request.url.startsWith("/api/") || request.url.startsWith("/uploads/")) {
       return reply.code(404).send({ error: "Rota não encontrada." });
     }
-    return reply.sendFile("index.html", frontendDistDir);
+    return reply.type("text/html; charset=utf-8").send(indexHtml);
   });
 }
 

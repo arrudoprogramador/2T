@@ -75,8 +75,8 @@ export function App() {
     setLoading(true);
     try {
       const data = await fetchStore();
-      setSettings(data.settings);
-      setProducts(data.products);
+      setSettings(data.settings || FALLBACK_SETTINGS);
+      setProducts(Array.isArray(data.products) ? data.products : []);
     } catch {
       notify("Não foi possível carregar o catálogo agora.");
     } finally {
