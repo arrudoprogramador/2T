@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ShoppingBag, Heart, Sun, Moon, Search, Sparkles, ShieldCheck, Truck, RefreshCw, Settings } from "lucide-react";
+import { ShoppingBag, Heart, Sun, Moon, Search, Settings, LayoutGrid, List } from "lucide-react";
 import { fetchStore, formatBRL } from "./api";
 import { ProductModal } from "./components/ProductModal";
 import { CartDrawer } from "./components/CartDrawer";
@@ -7,18 +7,38 @@ import { AdminPanel } from "./components/AdminPanel";
 import type { CartItem, Product, StoreSettings } from "./types";
 
 const FALLBACK_SETTINGS: StoreSettings = {
-  store_name: "Atelier Fala Tu",
-  store_tagline: "Moda feminina com corte, cor e presença",
+  store_name: "Fala Tu Maravilhosa",
+  store_tagline: "Vista seu brilho",
   whatsapp: "5511962855975",
   instagram: "fala.tu.maravilhosa",
-  address: "São Paulo, SP",
-  hours: "Seg a Sex, 9h às 18h",
-  announcement: "Envio para todo o Brasil · Atendimento personalizado no WhatsApp",
-  about_text: "Peças selecionadas para vestir o seu dia com caimento, conforto e personalidade.",
-  shipping_policy: "Envio via Correios, transportadora ou motoboy na região.",
-  exchange_policy: "Trocas em até 7 dias corridos após o recebimento, com etiqueta intacta.",
-  min_order_note: "Sem pedido mínimo no varejo."
+  address: "Consulte endereço e retirada ao concluir seu pedido",
+  hours: "Seg a Sex, 9h às 18h · Sáb, 9h às 14h",
+  announcement: "MODA FEMININA · SEU PEDIDO, DIRETO NO WHATSAPP · ATACADO · FRETE COMBINADO · VISTA SEU BRILHO",
+  about_text:
+    "Moda feminina para expressar seu estilo com cor, personalidade e leveza. Explore as peças da Fala Tu Maravilhosa e escolha os looks que combinam com você.",
+  shipping_policy: "Envio para todo o Brasil via Correios, transportadora ou frete combinado no WhatsApp.",
+  exchange_policy: "Trocas em até 7 dias corridos após o recebimento, com etiqueta intacta e sem sinais de uso.",
+  min_order_note: "Varejo e atacado. Consulte condições especiais pelo WhatsApp."
 };
+
+const MOTIVATIONAL_PHRASES = [
+  "Seu estilo não precisa pedir licença.",
+  "Vista o que faz você se sentir bem.",
+  "Hoje é um ótimo dia para brilhar do seu jeito.",
+  "Sua personalidade é o melhor detalhe do look."
+];
+
+const QUICK_CATEGORIES = [
+  { id: "Croppeds e Blusas", label: "◈ Blusas" },
+  { id: "Bodies", label: "◉ Bodies" },
+  { id: "Vestidos", label: "◒ Vestidos" },
+  { id: "Saias", label: "◔ Saias" },
+  { id: "Jeans", label: "╱ Jeans" },
+  { id: "all", label: "✳ Todas as peças" },
+  { id: "favorites", label: "♡ Favoritos" }
+];
+
+const PAGE_SIZE = 12;
 
 export function App() {
   const [settings, setSettings] = useState<StoreSettings>(FALLBACK_SETTINGS);
@@ -31,10 +51,14 @@ export function App() {
   const [theme, setTheme] = useState<"light" | "dark">(() =>
     localStorage.getItem("atelier-theme") === "dark" ? "dark" : "light"
   );
+  const [marqueePaused, setMarqueePaused] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [selectedSize, setSelectedSize] = useState<string>("all");
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<"featured" | "price-asc" | "price-desc" | "name">("featured");
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE);
+  const [phraseIndex, setPhraseIndex] = useState(0);
 
   const [favorites, setFavorites] = useState<number[]>(() => {
     try {
@@ -70,6 +94,10 @@ export function App() {
   useEffect(() => {
     localStorage.setItem("atelier-cart", JSON.stringify(cart));
   }, [cart]);
+
+  useEffect(() => {
+    setVisibleLimit(PAGE_SIZE);
+  }, [selectedCategory, selectedSize, search, sort]);
 
   async function loadStore() {
     setLoading(true);
@@ -128,6 +156,11 @@ export function App() {
     return list;
   }, [products, selectedCategory, selectedSize, search, sort, favorites]);
 
+  const displayedProducts = useMemo(
+    () => filteredProducts.slice(0, visibleLimit),
+    [filteredProducts, visibleLimit]
+  );
+
   function addToBag(product: Product, size: string, color: string, quantity: number) {
     const key = `${product.id}::${size}::${color}`;
     setCart((prev) => {
@@ -137,7 +170,7 @@ export function App() {
       }
       return [...prev, { key, product, size, color, quantity }];
     });
-    notify(`${product.name} (${size}) adicionado à sacola.`);
+    notify(`${product.name} (${size}) adicionado ao carrinho.`);
   }
 
   function updateQty(key: string, delta: number) {
@@ -156,24 +189,61 @@ export function App() {
     });
   }
 
+  function selectQuickCategory(catId: string) {
+    setSelectedCategory(catId);
+    document.getElementById("vitrine")?.scrollIntoView({ behavior: "smooth" });
+  }
+
   const totalBagCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+  const instagramHandle = settings.instagram.replace(/^@/, "");
 
   return (
     <>
-      <div className="topbar">{settings.announcement}</div>
+      <div className={`announcement-bar ${marqueePaused ? "paused" : ""}`} aria-label="Informação da loja">
+        <div className="announcement-track">
+          <div className="announcement-group">
+            <span>✳ MODA FEMININA</span>
+            <span>SEU PEDIDO, DIRETO NO WHATSAPP</span>
+            <span>✳ ATACADO</span>
+            <span>FRETE COMBINADO</span>
+            <span>✳ VISTA SEU BRILHO</span>
+          </div>
+          <div className="announcement-group" aria-hidden="true">
+            <span>✳ MODA FEMININA</span>
+            <span>SEU PEDIDO, DIRETO NO WHATSAPP</span>
+            <span>✳ ATACADO</span>
+            <span>FRETE COMBINADO</span>
+            <span>✳ VISTA SEU BRILHO</span>
+          </div>
+        </div>
+        <button
+          className="announcement-motion-toggle"
+          type="button"
+          aria-label={marqueePaused ? "Retomar movimento da faixa" : "Pausar movimento da faixa"}
+          aria-pressed={marqueePaused}
+          onClick={() => setMarqueePaused((p) => !p)}
+        >
+          {marqueePaused ? "▶" : "Ⅱ"}
+        </button>
+      </div>
 
       <header className="site-header">
         <div className="container header-inner">
-          <button type="button" className="brand-mark" onClick={() => switchRoute("store")} style={{ textAlign: "left" }}>
-            <span className="brand-title">{settings.store_name}</span>
-            <span className="brand-sub">{settings.store_tagline}</span>
+          <button type="button" className="brand-logo-wrap" onClick={() => switchRoute("store")}>
+            <img className="brand-logo-img" src="/assets/logo-fala-tu.png" alt="Logo Fala Tu Maravilhosa" width={46} height={46} />
+            <span>
+              <span className="brand-word">Fala Tu</span>
+              <span className="brand-subtitle">MARAVILHOSA</span>
+            </span>
           </button>
 
           {route === "store" && (
             <nav className="header-nav" aria-label="Navegação principal">
+              <a href="#inicio">Início</a>
               <a href="#vitrine">Vitrine</a>
               <a href="#sobre">Sobre</a>
-              <a href="#politicas">Envio e Trocas</a>
+              <a href="#localizacao">Localização</a>
+              <a href="#contato">Seu pedido</a>
             </nav>
           )}
 
@@ -200,7 +270,7 @@ export function App() {
             {route === "store" && (
               <button type="button" className="bag-btn" onClick={() => setDrawerOpen(true)}>
                 <ShoppingBag size={16} />
-                <span>Sacola</span>
+                <span>Carrinho</span>
                 <span className="bag-count">{totalBagCount}</span>
               </button>
             )}
@@ -217,60 +287,85 @@ export function App() {
           onNotify={notify}
         />
       ) : (
-        <main>
-          <section className="hero-section">
-            <div className="container hero-grid">
+        <main id="inicio">
+          <section className="hero-fala-tu">
+            <div className="container hero-fala-grid">
               <div>
-                <h1 className="hero-headline">
-                  Peças pensadas para o seu ritmo, sem cara de vitrine genérica.
+                <p className="simple-eyebrow">FALA TU MARAVILHOSA · MODA FEMININA</p>
+                <h1 className="hero-fala-title">
+                  Fala tu,
+                  <br />
+                  <em>maravilhosa!</em>
                 </h1>
-                <p className="hero-copy">{settings.about_text}</p>
-                <div className="hero-actions">
+                <p className="simple-store-copy">
+                  Moda feminina para vestir a sua personalidade. Conheça nossas peças, escolha suas favoritas e encontre o que combina com você.
+                </p>
+                <div className="hero-cta-row">
                   <a className="btn btn-primary" href="#vitrine">
-                    Explorar coleção
+                    Conhecer a coleção <span aria-hidden="true">↗</span>
                   </a>
-                  <a className="btn btn-outline" href="#politicas">
-                    Como funciona o pedido
+                  <a className="simple-about-link" href="#sobre">
+                    Sobre a loja <span aria-hidden="true">→</span>
                   </a>
                 </div>
               </div>
 
-              <div className="hero-card">
-                <h2 className="hero-card-title">Compra simples, do jeito certo</h2>
-                <ul className="hero-highlights">
-                  <li>
-                    <Sparkles size={18} style={{ color: "var(--accent)", flexShrink: 0, marginTop: 2 }} />
-                    <div>
-                      <strong>Grade real por peça</strong>
-                      Escolha tamanho, cor e quantidade direto na vitrine antes de enviar o pedido.
-                    </div>
-                  </li>
-                  <li>
-                    <Truck size={18} style={{ color: "var(--accent)", flexShrink: 0, marginTop: 2 }} />
-                    <div>
-                      <strong>Entrega combinada com transparência</strong>
-                      {settings.shipping_policy}
-                    </div>
-                  </li>
-                  <li>
-                    <ShieldCheck size={18} style={{ color: "var(--accent)", flexShrink: 0, marginTop: 2 }} />
-                    <div>
-                      <strong>Pedido registrado com código</strong>
-                      Cada compra gera um código único antes de abrir o WhatsApp da loja.
-                    </div>
-                  </li>
-                </ul>
+              <div className="simple-model-wrap">
+                <img
+                  className="hero-model-img"
+                  src="/assets/hero-model-cutout.png"
+                  alt="Modelo da campanha Fala Tu Maravilhosa"
+                />
               </div>
             </div>
           </section>
 
+          <section className="quick-categories" aria-label="Categorias rápidas">
+            <div className="quick-track">
+              {QUICK_CATEGORIES.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`quick-pill ${selectedCategory === item.id ? "active" : ""}`}
+                  onClick={() => selectQuickCategory(item.id)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </section>
+
           <section id="vitrine" className="catalog-section container">
-            <div className="section-header">
+            <div className="section-header" style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "flex-end", gap: "1rem" }}>
               <div>
-                <h2 className="section-title">Vitrine da loja</h2>
+                <p className="section-kicker">ESCOLHIDAS A DEDO PRA VOCÊ</p>
+                <h2 className="section-title">
+                  A vitrine <em>Fala Tu Maravilhosa</em>
+                </h2>
                 <p className="section-subtitle">
                   {filteredProducts.length} {filteredProducts.length === 1 ? "peça encontrada" : "peças encontradas"}
                 </p>
+              </div>
+
+              <div className="view-toggle" role="group" aria-label="Modo de visualização">
+                <button
+                  type="button"
+                  className={`view-btn ${viewMode === "grid" ? "active" : ""}`}
+                  aria-pressed={viewMode === "grid"}
+                  aria-label="Visualizar em grade"
+                  onClick={() => setViewMode("grid")}
+                >
+                  <LayoutGrid size={16} />
+                </button>
+                <button
+                  type="button"
+                  className={`view-btn ${viewMode === "list" ? "active" : ""}`}
+                  aria-pressed={viewMode === "list"}
+                  aria-label="Visualizar em lista"
+                  onClick={() => setViewMode("list")}
+                >
+                  <List size={16} />
+                </button>
               </div>
             </div>
 
@@ -281,7 +376,7 @@ export function App() {
                   className={`pill ${selectedCategory === "all" ? "active" : ""}`}
                   onClick={() => setSelectedCategory("all")}
                 >
-                  Todas ({products.length})
+                  Tudo ({products.length})
                 </button>
                 <button
                   type="button"
@@ -312,7 +407,7 @@ export function App() {
                     className="input"
                     style={{ paddingLeft: "2.25rem" }}
                     type="search"
-                    placeholder="Buscar por nome, cor ou tecido..."
+                    placeholder="Buscar blusas, bodies, jeans..."
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                   />
@@ -338,7 +433,7 @@ export function App() {
                   value={sort}
                   onChange={(e) => setSort(e.target.value as typeof sort)}
                 >
-                  <option value="featured">Destaques</option>
+                  <option value="featured">Em destaque</option>
                   <option value="price-asc">Menor preço</option>
                   <option value="price-desc">Maior preço</option>
                   <option value="name">Nome A–Z</option>
@@ -350,87 +445,256 @@ export function App() {
               <p style={{ color: "var(--ink-muted)" }}>Carregando peças...</p>
             ) : filteredProducts.length === 0 ? (
               <div style={{ textAlign: "center", padding: "3rem 1rem", color: "var(--ink-muted)" }}>
-                Nenhuma peça corresponde aos filtros atuais.
+                Não encontramos peças com essa busca. Tente outra palavra, maravilhosa.
               </div>
             ) : (
-              <div className="product-grid">
-                {filteredProducts.map((product) => {
-                  const isFav = favorites.includes(product.id);
-                  return (
-                    <article key={product.id} className="product-card">
-                      <div className="product-media" onClick={() => setActiveProduct(product)}>
-                        {product.images[0] ? (
-                          <img src={product.images[0]} alt={product.name} loading="lazy" />
-                        ) : (
-                          <div className="product-placeholder">
-                            <span>{product.category}</span>
-                            <strong>{product.name}</strong>
-                          </div>
-                        )}
-                        {product.badge && <span className="badge-tag">{product.badge}</span>}
-                        <button
-                          type="button"
-                          className={`fav-btn ${isFav ? "active" : ""}`}
-                          aria-label={isFav ? "Remover dos favoritos" : "Favoritar"}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            toggleFavorite(product.id);
-                          }}
-                        >
-                          <Heart size={16} fill={isFav ? "currentColor" : "none"} />
-                        </button>
-                      </div>
-
-                      <div className="product-body">
-                        <span className="product-category">{product.category}</span>
-                        <h3 className="product-name" onClick={() => setActiveProduct(product)}>
-                          {product.name}
-                        </h3>
-                        <p className="product-variants-meta">
-                          Tam: {product.sizes.join(", ") || "Único"}
-                          {product.colors.length > 0 ? ` · ${product.colors.length} cores` : ""}
-                        </p>
-                        <div className="product-footer">
-                          <span className="product-price">{formatBRL(product.priceCents)}</span>
+              <>
+                <div className="product-grid" data-view={viewMode}>
+                  {displayedProducts.map((product) => {
+                    const isFav = favorites.includes(product.id);
+                    return (
+                      <article key={product.id} className="product-card">
+                        <div className="product-media" onClick={() => setActiveProduct(product)}>
+                          {product.images[0] ? (
+                            <img src={product.images[0]} alt={product.name} loading="lazy" />
+                          ) : (
+                            <div className="product-placeholder">
+                              <span>{product.category}</span>
+                              <strong>{product.name}</strong>
+                            </div>
+                          )}
+                          {product.badge && <span className="badge-tag">{product.badge}</span>}
                           <button
                             type="button"
-                            className="btn btn-outline"
-                            style={{ padding: "0.45rem 0.9rem", fontSize: "0.82rem" }}
-                            onClick={() => setActiveProduct(product)}
+                            className={`fav-btn ${isFav ? "active" : ""}`}
+                            aria-label={isFav ? "Remover dos favoritos" : "Favoritar"}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleFavorite(product.id);
+                            }}
                           >
-                            Escolher
+                            <Heart size={16} fill={isFav ? "currentColor" : "none"} />
                           </button>
                         </div>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
+
+                        <div className="product-body">
+                          <span className="product-category">{product.category}</span>
+                          <h3 className="product-name" onClick={() => setActiveProduct(product)}>
+                            {product.name}
+                          </h3>
+                          <p className="product-variants-meta">
+                            Tam: {product.sizes.join(", ") || "Único"}
+                            {product.colors.length > 0 ? ` · ${product.colors.length} cores` : ""}
+                          </p>
+                          <div className="product-footer">
+                            <span className="product-price">{formatBRL(product.priceCents)}</span>
+                            <button
+                              type="button"
+                              className="btn btn-outline"
+                              style={{ padding: "0.45rem 0.9rem", fontSize: "0.82rem" }}
+                              onClick={() => setActiveProduct(product)}
+                            >
+                              Escolher
+                            </button>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+
+                {visibleLimit < filteredProducts.length && (
+                  <div className="load-more-wrap">
+                    <button
+                      type="button"
+                      className="btn btn-outline"
+                      onClick={() => setVisibleLimit((v) => v + PAGE_SIZE)}
+                    >
+                      Ver mais peças ({filteredProducts.length - visibleLimit} restantes) ↓
+                    </button>
+                  </div>
+                )}
+              </>
             )}
           </section>
 
-          <section id="politicas" className="info-section container">
-            <div className="info-grid" id="sobre">
-              <article className="info-card">
-                <Truck size={20} style={{ color: "var(--accent)" }} />
-                <h3>Envio e prazos</h3>
-                <p>{settings.shipping_policy}</p>
-                <p style={{ fontSize: "0.84rem" }}>{settings.min_order_note}</p>
+          <section className="whatsapp-banner container" aria-label="Atendimento pelo WhatsApp">
+            <div className="banner-copy">
+              <p>É MODA, É FALA TU.</p>
+              <h2>
+                Gostou? <em>Leva.</em>
+              </h2>
+              <span>Monte seu carrinho com suas peças favoritas e finalize seu pedido com a gente pelo WhatsApp.</span>
+            </div>
+            <a className="button-light" href="#vitrine">
+              Bora escolher <span aria-hidden="true">↗</span>
+            </a>
+          </section>
+
+          <section id="sobre" className="story-section container" aria-labelledby="story-heading">
+            <div>
+              <p className="section-kicker">FEITA PARA VOCÊ</p>
+              <h2 id="story-heading" className="section-title">
+                Um pouco da <em>Fala Tu.</em>
+              </h2>
+            </div>
+
+            <div className="story-grid">
+              <article className="story-card">
+                <span className="story-index">01 / SOBRE A LOJA</span>
+                <h3>Moda com a sua cara.</h3>
+                <p style={{ color: "var(--ink-muted)" }}>{settings.about_text}</p>
+                <div className="story-badges">
+                  <span className="story-badge">↗ Envio para todo Brasil</span>
+                  <span className="story-badge">↗ Pedido pelo carrinho</span>
+                  <span className="story-badge">✓ Compra segura</span>
+                </div>
               </article>
 
-              <article className="info-card">
-                <RefreshCw size={20} style={{ color: "var(--accent)" }} />
-                <h3>Política de trocas</h3>
-                <p>{settings.exchange_policy}</p>
-              </article>
-
-              <article className="info-card">
-                <ShieldCheck size={20} style={{ color: "var(--accent)" }} />
-                <h3>Atendimento e local</h3>
-                <p>{settings.address}</p>
-                <p style={{ fontSize: "0.84rem" }}>Horário: {settings.hours}</p>
+              <article className="story-card">
+                <span className="story-index">02 / COMO COMPRAR</span>
+                <h3>Simples &amp; rápido.</h3>
+                <ol className="how-to-buy">
+                  <li>
+                    <b>1.</b> Escolha suas peças na vitrine
+                  </li>
+                  <li>
+                    <b>2.</b> Adicione ao carrinho
+                  </li>
+                  <li>
+                    <b>3.</b> Finalize pelo WhatsApp
+                  </li>
+                  <li>
+                    <b>4.</b> Receba no conforto da sua casa
+                  </li>
+                </ol>
               </article>
             </div>
+          </section>
+
+          <section id="localizacao" className="location-section container" aria-labelledby="location-heading">
+            <div>
+              <p className="section-kicker">VAMOS NOS ENCONTRAR?</p>
+              <h2 id="location-heading" className="section-title">
+                Fala Tu no <em>mapa.</em>
+              </h2>
+            </div>
+
+            <div className="location-grid">
+              <div className="map-panel">
+                <div className="map-placeholder">
+                  <span className="map-pin" aria-hidden="true">
+                    ✳
+                  </span>
+                  <div>
+                    <strong style={{ display: "block", marginBottom: "0.25rem" }}>Vamos conversar?</strong>
+                    <span style={{ color: "var(--ink-muted)", fontSize: "0.9rem" }}>{settings.address}</span>
+                  </div>
+                </div>
+                <div className="location-extras">
+                  <div className="loc-extra">
+                    <strong>Horário</strong>
+                    <span>{settings.hours}</span>
+                  </div>
+                  <div className="loc-extra">
+                    <strong>WhatsApp</strong>
+                    <span>{settings.whatsapp}</span>
+                  </div>
+                  <a
+                    className="loc-extra"
+                    href={`https://www.instagram.com/${instagramHandle}/`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <strong>Instagram</strong>
+                    <span>@{instagramHandle} ↗</span>
+                  </a>
+                </div>
+              </div>
+
+              <aside className="review-panel">
+                <p className="section-kicker">POLÍTICAS E ENTREGA</p>
+                <h3 style={{ fontFamily: "var(--font-display)", fontSize: "1.65rem", marginBottom: "0.85rem" }}>
+                  Atendimento transparente
+                </h3>
+                <p style={{ fontSize: "0.92rem", color: "var(--ink-muted)", marginBottom: "0.75rem" }}>
+                  <strong>Envio:</strong> {settings.shipping_policy}
+                </p>
+                <p style={{ fontSize: "0.92rem", color: "var(--ink-muted)", marginBottom: "0.75rem" }}>
+                  <strong>Trocas:</strong> {settings.exchange_policy}
+                </p>
+                <p style={{ fontSize: "0.88rem", color: "var(--ink-muted)" }}>{settings.min_order_note}</p>
+              </aside>
+            </div>
+          </section>
+
+          <section id="contato" className="newsletter-section container" aria-labelledby="newsletter-title">
+            <div className="newsletter-inner">
+              <div>
+                <p className="section-kicker">✳ DO SEU JEITO</p>
+                <h2 id="newsletter-title">
+                  Seu próximo look começa na <em>vitrine.</em>
+                </h2>
+                <p style={{ color: "var(--ink-muted)" }}>
+                  Escolha seus produtos, adicione ao carrinho e confira o pedido. O WhatsApp será aberto apenas quando você finalizar a compra.
+                </p>
+              </div>
+              <div className="purchase-steps">
+                <span className="purchase-step">
+                  <b>01</b> Escolha as peças do catálogo
+                </span>
+                <span className="purchase-step">
+                  <b>02</b> Confira seu carrinho
+                </span>
+                <span className="purchase-step">
+                  <b>03</b> Finalize o pedido no WhatsApp
+                </span>
+              </div>
+            </div>
+          </section>
+
+          <section className="motivation-section container" aria-label="Frases para inspirar">
+            <div className="motivation-label">
+              <span aria-hidden="true">✳</span>
+              <p>UM RECADO PRA VOCÊ</p>
+              <span aria-hidden="true">✳</span>
+            </div>
+            <div className="phrase-carousel">
+              <button
+                type="button"
+                className="phrase-control"
+                aria-label="Frase anterior"
+                onClick={() =>
+                  setPhraseIndex((i) => (i - 1 + MOTIVATIONAL_PHRASES.length) % MOTIVATIONAL_PHRASES.length)
+                }
+              >
+                ←
+              </button>
+              <blockquote>{MOTIVATIONAL_PHRASES[phraseIndex]}</blockquote>
+              <button
+                type="button"
+                className="phrase-control"
+                aria-label="Próxima frase"
+                onClick={() => setPhraseIndex((i) => (i + 1) % MOTIVATIONAL_PHRASES.length)}
+              >
+                →
+              </button>
+            </div>
+            <span className="phrase-counter">
+              {phraseIndex + 1} / {MOTIVATIONAL_PHRASES.length}
+            </span>
+          </section>
+
+          <section className="brand-note container" aria-label="Sobre a Fala Tu Maravilhosa">
+            <span className="note-mark" aria-hidden="true">
+              ✳
+            </span>
+            <p>
+              UM TANTO DE COR, <strong>UM MONTÃO DE VOCÊ.</strong>
+            </p>
+            <span className="note-mark" aria-hidden="true">
+              ✳
+            </span>
           </section>
         </main>
       )}
@@ -442,18 +706,18 @@ export function App() {
               <strong style={{ fontFamily: "var(--font-display)", fontSize: "1.6rem" }}>
                 {settings.store_name}
               </strong>
-              <p className="footer-muted">{settings.store_tagline}</p>
+              <p className="footer-muted">Moda feminina pra chegar e ser lembrada.</p>
             </div>
 
             <div className="footer-links">
               <strong>Atendimento</strong>
               <span>{settings.hours}</span>
               <a
-                href={`https://www.instagram.com/${settings.instagram.replace(/^@/, "")}/`}
+                href={`https://www.instagram.com/${instagramHandle}/`}
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                Instagram @{settings.instagram.replace(/^@/, "")}
+                Instagram @{instagramHandle} ↗
               </a>
             </div>
 
@@ -471,7 +735,7 @@ export function App() {
 
           <div className="footer-bottom">
             <span>© {new Date().getFullYear()} {settings.store_name}</span>
-            <span>Catálogo próprio · Banco SQLite leve</span>
+            <span>Feito pra você brilhar ✳</span>
           </div>
         </div>
       </footer>

@@ -53,18 +53,18 @@ db.exec(`
 `);
 
 export const DEFAULT_SETTINGS = {
-  store_name: "Atelier Fala Tu",
-  store_tagline: "Moda feminina com corte, cor e presença",
+  store_name: "Fala Tu Maravilhosa",
+  store_tagline: "Vista seu brilho",
   whatsapp: "5511962855975",
   instagram: "fala.tu.maravilhosa",
-  address: "São Paulo, SP — Atendimento online e retirada agendada",
+  address: "Consulte endereço e retirada ao concluir seu pedido",
   hours: "Seg a Sex, 9h às 18h · Sáb, 9h às 14h",
-  announcement: "Envio para todo o Brasil · Atendimento personalizado no WhatsApp · Novidades toda semana",
+  announcement: "MODA FEMININA · SEU PEDIDO, DIRETO NO WHATSAPP · ATACADO · FRETE COMBINADO · VISTA SEU BRILHO",
   about_text:
-    "Peças selecionadas para vestir o seu dia com caimento, conforto e personalidade. Do básico bem cortado ao look de destaque, tudo com atendimento próximo.",
-  shipping_policy: "Envio via Correios, transportadora ou motoboy na região. Prazo calculado na confirmação do pedido.",
+    "Moda feminina para expressar seu estilo com cor, personalidade e leveza. Explore as peças da Fala Tu Maravilhosa e escolha os looks que combinam com você.",
+  shipping_policy: "Envio para todo o Brasil via Correios, transportadora ou frete combinado no WhatsApp.",
   exchange_policy: "Trocas em até 7 dias corridos após o recebimento, com etiqueta intacta e sem sinais de uso.",
-  min_order_note: "Sem pedido mínimo no varejo. Consulte condições especiais para atacado no WhatsApp."
+  min_order_note: "Varejo e atacado. Consulte condições especiais pelo WhatsApp."
 };
 
 export function getSettings() {
